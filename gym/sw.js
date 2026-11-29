@@ -1,4 +1,4 @@
-const GIF_CACHE_NAME = 'chalk-club-gifs-v1';
+const GIF_CACHE_NAME = 'gym-club-gifs-v1';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -11,7 +11,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith('chalk-club-gifs-') && key !== GIF_CACHE_NAME)
+            .filter((key) => key.includes('-gifs-') && key !== GIF_CACHE_NAME)
             .map((key) => caches.delete(key))
         )
       )

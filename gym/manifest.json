@@ -1,7 +1,7 @@
 {
-  "name": "Chalk Club · Williamsburg",
-  "short_name": "Chalk Club",
-  "description": "Personalized workout planner & tracker for Chalk Gyms Williamsburg — Leighton & Kini",
+  "name": "Gym Club · Leighton & Kini",
+  "short_name": "Gym Club",
+  "description": "Personalized workout planner & tracker for Leighton & Kini",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#0f0f12",
