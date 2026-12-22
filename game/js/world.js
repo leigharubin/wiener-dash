@@ -276,7 +276,7 @@ function decals(data, atlas, noise) {
     quad(0, lo - 5.4, 8.6, 0.42, 'white', [0.93, 0.93, 0.90]);
   }
   for (let s = -100; s < 2330; s += 6) {
-    if (near(s, 6.5)) continue;
+    if (near(s, 6.5) || (s > 269 && s < 287)) continue;                   // lines break where the title is painted
     quad(-2.35, s, 0.12, 6, 'white', [0.9, 0.9, 0.88]);                   // parking edge
     quad(-0.72, s, 0.12, 6, 'white', [0.9, 0.9, 0.88]);                   // bike lane
     quad(2.42, s, 0.12, 6, 'white', [0.9, 0.9, 0.88]);
@@ -312,7 +312,7 @@ export function roadTitle(noise, start) {
   const make = (words) => {
     const p = [], u = [], t = [], ix = [], c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
     words.forEach(([text, x, s, w, l], i) => {
-      g.save(); g.font = '800 220px Roboto, Arial, sans-serif'; const m = g.measureText(text), H = 160; g.translate(8, 256 * i + 224); g.scale(1008 / m.width, 200 / H); g.fillText(text, 0, 0); g.restore();
+      g.save(); g.font = '800 220px Roboto, Arial, sans-serif'; g.letterSpacing = '12px'; const m = g.measureText(text), H = 160; g.translate(8, 256 * i + 224); g.scale(1008 / m.width, 200 / H); g.fillText(text, 0, 0); g.restore();
       const n = p.length / 3, v0 = 1 - (256 * i + 228) / 512, v1 = 1 - (256 * i + 20) / 512;
       p.push(x - w / 2, 0.016, -s, x + w / 2, 0.016, -s, x + w / 2, 0.016, -(s + l), x - w / 2, 0.016, -(s + l)); u.push(0, v0, 1, v0, 1, v1, 0, v1); for (let k = 0; k < 4; k++) t.push(0.95, 0.95, 0.92, 0.55); ix.push(n, n + 1, n + 2, n, n + 2, n + 3);
     });

@@ -12,7 +12,8 @@
 html, body { height: 100%; overflow: hidden; background: var(--ink); color: var(--text); font: 400 14px/20px Roboto, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 body { user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
 [hidden] { display: none !important; }
-.sr { position: absolute; width: 1px; height: 1px; white-space: nowrap; clip-path: inset(50%); }
+/* overflow must stay hidden here: text that spills out of this box widens the page on phones and pushes every control off screen */
+.sr { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); font-size: 1px; line-height: 1px; }
 ::selection { background: var(--blue); color: #fff; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 a { color: inherit; text-underline-offset: 3px; }
@@ -47,8 +48,8 @@ body[data-screen="run"] #view { cursor: none; }
 .go:active { background: #000; }
 .go.solid { background: var(--blue); padding: 12px 24px; } .go.solid:hover { background: #1765cc; }
 #title, #paused { position: fixed; left: 50%; bottom: calc(28px + var(--safe-b) + 24px); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; width: max-content; max-width: calc(100vw - 32px); }
-.keys, #paused p { font-size: 14px; color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / 0.85); }
-.keys kbd { display: inline-block; min-width: 24px; margin: 0 4px 0 12px; padding: 0 4px; font: inherit; line-height: 22px; text-align: center; background: var(--plate); border-radius: var(--r); text-shadow: none; }
+.keys, #paused p { padding: 6px 12px; font-size: 14px; color: #fff; background: var(--plate); border-radius: var(--r); }
+.keys kbd { display: inline-block; min-width: 24px; margin: 0 4px 0 12px; padding: 0 4px; font: inherit; line-height: 22px; text-align: center; background: rgb(255 255 255 / 0.18); border-radius: var(--r); } .keys kbd:first-child { margin-left: 0; }
 #paused { bottom: 20vh; } #paused h2 { font-size: 28px; line-height: 36px; font-weight: 500; text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
 
 #map { position: fixed; left: calc(var(--gap) + var(--safe-l)); bottom: calc(var(--gap) + var(--safe-b)); width: 196px; height: 196px; background: #e9e6df; border: 2px solid #fff; border-radius: var(--r); overflow: hidden; }
@@ -106,9 +107,15 @@ body.noui > :not(#view) { visibility: hidden !important; }
 }
 @media (max-width: 760px) and (orientation: portrait) {
   #stats dl > div:nth-child(3) { display: none; } #photo { height: 114%; top: -9%; }
+  #powerbar { top: calc(104px + var(--safe-t)); bottom: auto; } #paused { bottom: max(20vh, calc(156px + var(--safe-b))); }
   #results dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; } #results h3 { margin: 8px 0 0; } #rsmiski li { font-size: 14px; line-height: 21px; } #rsmiski svg { width: 13px; height: 16px; }
 }
   body[data-screen="title"] #card { max-width: calc(100vw - 2 * var(--gap)); }
+@media (max-width: 760px) and (orientation: portrait) and (max-height: 680px) {
+  body[data-screen="title"] #map { display: none; } #title { bottom: calc(40px + var(--safe-b)); } #title .keys { max-width: 196px; }
+  #results { max-height: calc(100dvh - 132px); } #results > p { font-size: 14px; line-height: 20px; margin: 0 0 4px; }
+}
+@media (min-width: 761px) and (max-width: 1000px) and (min-height: 481px) { #powerbar { top: calc(var(--gap) + 124px + var(--safe-t)); } }
 @media (max-height: 480px) {
   #title { bottom: calc(32px + var(--safe-b)); flex-direction: row; gap: 20px; } #title .go { min-height: 44px; padding: 8px 20px 8px 16px; font-size: 16px; }
   #map { width: 92px; height: 92px; } #paused { bottom: 12vh; }
