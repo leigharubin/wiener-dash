@@ -1,126 +1,62 @@
-# The West Village Wiener Dash
+# Wiener Dash: Bedford Avenue
 
-A Subway Surfers-style 3-lane endless runner game featuring a dachshund (wiener dog) running along the West Side Highway in NYC.
+A dachshund runs 1.1 miles of the New York City marathon up Bedford Avenue in Williamsburg, Brooklyn, drawn so it feels like standing inside street-level map imagery. The site is static and served by GitHub Pages from `main`, so a push to `main` is a deploy.
 
-## Project Overview
+`gym/` is a separate app that shares this domain. Do not change it, or `CNAME`, when working on the game.
 
-This is a single-page HTML5 canvas game with vanilla JavaScript. The entire game is contained in `index.html`.
-
-### Technology Stack
-
-- **HTML5 Canvas** for rendering
-- **Vanilla JavaScript** for game logic
-- **Lottie Web** for animated particle effects
-- **Fredoka font** from Google Fonts for UI
-
-## Game Mechanics
-
-### Core Gameplay
-
-- **3-lane runner**: Player controls a dachshund that can move between 3 lanes
-- **Controls**:
-  - Arrow keys or A/D for lane changes
-  - Up arrow/W or Space to jump (dodge ground obstacles)
-  - Down arrow/S to slide (dodge air obstacles)
-  - Tap/swipe on mobile
-- **Duration**: 60-second run
-- **Objective**: Collect items, avoid obstacles, find all 5 Smiskis
-
-### Collectibles
-
-- **Tennis Ball**: Speed boost + 100 points
-- **Fashion Magazine**: 200 points
-- **Yoga Mat**: Invincibility shield (4 seconds) + 100 points
-- **Chili Pepper**: Magnet effect (5 seconds) + 100 points
-- **Smiski**: Rare collectible, 500 points each, 5 total to find
-
-### Obstacles
-
-- Taxi cabs
-- Meeting groups
-- Runners
-- Frogs
-- Ducks
-
-## Visual Layout
-
-### Scene Composition (Left to Right)
-
-1. **NYC Skyline Silhouette** (far left horizon) - includes Freedom Tower
-2. **City Buildings** - 3D perspective buildings with windows
-3. **Sidewalk Strip** - between highway and buildings
-4. **Highway** - with traffic moving north (toward camera)
-5. **Green Median** - separating highway from bike path
-6. **Bike Path** - scenery element
-7. **Sidewalk** - between bike path and running path
-8. **Running Path** (CENTER) - the main gameplay area with 3 lanes
-9. **Railing** - separating path from river
-10. **Hudson River** - with animated wave ripples
-11. **Statue of Liberty** (far right horizon)
-
-### Perspective System
-
-- `VANISH_X = W/2` (400) - center of screen
-- `VANISH_Y = 180` - horizon line height
-- `FOCAL = 300` - focal length for 3D projection
-- `DOG_Z = 80` - fixed Z position for the dog character
-- `MAX_Z = 2000` - far clipping distance
-
-### Key Drawing Functions
-
-- `drawSky()` - Sky gradient, clouds, sun glow, NYC skyline, Statue of Liberty
-- `drawRoad()` - All ground surfaces with proper perspective
-- `drawBuilding()` - 3D projected city buildings and piers
-- `drawDog()` - Main character with running animation
-- `drawObstacle()` - Various obstacle types
-- `drawCollectibleObj()` - Power-ups and collectibles
-
-## Game States
-
-1. **TITLE** - Start screen with animated title and "Tap to Start"
-2. **PLAYING** - Main gameplay
-3. **FINALE** - Transition scene after 60 seconds
-4. **DONE** - Final apartment scene with Smiski shelf display
-
-## File Structure
+## Run it locally
 
 ```
-wiener-dash/
-├── index.html          # Main game file (all code)
-├── CLAUDE.md           # This documentation
-├── images/
-│   ├── 4-charles.jpg   # Landmark billboard
-│   ├── apollo.jpeg     # Apollo Bagels landmark
-│   ├── bagel-pub.jpeg  # Bagel Pub landmark
-│   ├── google-sjt.jpg  # Google office landmark
-│   ├── johns.jpeg      # John's Pizza landmark
-│   ├── quique-crudo-logo.jpeg  # Restaurant landmark
-│   ├── si-dachshunds.png       # SI cover for apartment
-│   ├── smiski.png      # Smiski character image
-│   └── tashkent.jpeg   # Tashkent Market landmark
-└── lottie/
-    ├── glow.json       # Smiski glow effect
-    ├── sparkle.json    # Collection sparkle effect
-    ├── speed-lines.json # Speed boost effect
-    └── shield-glow.json # Invincibility shield effect
+python3 -m http.server 8123 --bind 127.0.0.1
 ```
 
-## Constants & Colors
+Then open `http://127.0.0.1:8123/`. There is no build step and nothing to install. `index.html` sets a strict Content Security Policy: no inline scripts, no inline styles, no third-party hosts.
 
-Key color constants in `COL` object:
+## Files
 
-- `river`, `riverLight`, `riverDark` - Hudson River blues
-- `skyline`, `skylineLight` - NYC silhouette colors
-- `runningPath` - Reddish-brown track color (#A1887F)
-- `pink`, `pinkLight` - UI accent colors
-- `smiski` - Mint green for Smiski items (#A8D8A8)
+| Path | What it does |
+| --- | --- |
+| `index.html`, `game/css/game.css` | Page and interface |
+| `game/credits.html` | Data and photo credits. The licences require this page, so keep it linked |
+| `game/js/main.js` | Loading, game flow, camera, controls, texture streaming |
+| `game/js/run.js` | Rules of the run: lanes, jumps, obstacles, pickups, Smiskis. No rendering |
+| `game/js/world.js` | Builds the street: storefront relief, side streets, ground, road markings |
+| `game/js/landmarks.js` | Williamsburg Bridge, signals, street signs, crowd, trees, place labels |
+| `game/js/materials.js` | Shaders and the shared sunlight |
+| `game/js/ui.js`, `game/js/audio.js` | Address card, inset map, results, sound |
+| `game/data/street.json` | Real lots, heights, addresses, trees, hydrants, cross streets |
+| `game/data/props.json` | Atlas positions, place labels, corner walls |
+| `game/tex/f`, `game/tex/m` | Storefronts at full size (desktop) and half size (phones) |
+| `game/tex/l` | Smaller atlases for phones |
+| `game/lib` | three.js r188, unmodified |
+| `audio/` | Background music and the "oww" sound, both kept from the first version |
+| `images/`, `lottie/` | Left over from the first version of the game (commit 4353413). Nothing loads them now |
 
-## Running the Game
+## Coordinates
 
-The game is served via a local HTTP server:
+The avenue is straightened. `x` is metres across the street (east is positive), `s` is metres north along the centre line, and the scene uses `z = -s`. The kerbs are at `x = ±4.57`. The run starts at `s = 268` near Broadway and ends at `s = 2062` in McCarren Park.
 
-```bash
-python3 -m http.server 8080
-```
+| Cross street | s | Cross street | s |
+| --- | --- | --- | --- |
+| Broadway | 309 | N 6 St | 1225 |
+| Williamsburg Bridge | 366 to 415 | N 7 St | 1304 |
+| Grand St | 827 | N 8 St | 1384 |
+| N 1 St | 883 | N 9 St | 1463 |
+| Metropolitan Ave | 942 | N 10 St | 1542 |
+| N 3 St | 982 | N 11 St | 1622 |
+| N 4 St | 1066 | N 12 St | 1701 |
+| N 5 St | 1146 | Nassau Ave | 2115 |
 
-Then visit: http://localhost:8080
+Storefront pictures are named by side and position: `L1472` is the west side at `s = 1472`, the corner of N 9 St with the dachshund mural.
+
+## Jump to a spot
+
+`/?debug&s=1450&hold` opens paused just before N 9 St. `?debug` also exposes `window.__game` with `step`, `jumpTo`, `look`, `begin` and `state` for automated checks. `/?lite` forces the phone-size textures.
+
+## Changing things
+
+- Game balance: constants at the top of `game/js/run.js`. `buildCourse` must always leave one way through each row.
+- Hidden Smiskis: `SMISKIS` in `game/js/run.js` (position, lane, landmark name).
+- A storefront: replace `game/tex/f/<key>.webp` and the half-size copy in `game/tex/m/`, keeping the aspect ratio.
+- Sun direction: `SUN` in `game/js/world.js` must match the baked maps `game/tex/sun.webp` and `game/tex/sunw.webp`.
+- Before pushing, check desktop, phone portrait and phone landscape, and that `/gym/` still opens.

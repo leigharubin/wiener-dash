@@ -1,0 +1,11 @@
+/* Plain reading page in the same dark plate colours as the game. */
+@font-face { font-family: Roboto; src: url(../fonts/roboto.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+* { box-sizing: border-box; margin: 0; }
+html { background: #202124; color: #d2d5da; font: 400 16px/26px Roboto, "Helvetica Neue", Arial, sans-serif; }
+main { max-width: 68ch; padding: clamp(24px, 6vw, 64px) clamp(20px, 6vw, 72px) 72px; }
+h1 { color: #fff; font-size: clamp(28px, 4.4vw, 40px); line-height: 1.2; font-weight: 500; margin-bottom: 20px; text-wrap: balance; }
+h2 { color: #fff; font-size: 20px; line-height: 28px; font-weight: 500; margin: 40px 0 8px; }
+a { color: #8ab4f8; text-underline-offset: 3px; } a:hover { color: #fff; }
+:focus-visible { outline: 2px solid #8ab4f8; outline-offset: 3px; }
+ul { list-style: none; padding: 0; margin-top: 16px; } li { padding: 8px 0; border-top: 1px solid rgb(255 255 255 / 0.14); overflow-wrap: anywhere; }
+.back { margin-top: 40px; }
