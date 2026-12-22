@@ -2,7 +2,8 @@ import * as THREE from '../lib/three.module.js';
 import { shared, dogMaterial, shadowMaterial, skyMaterial, tiledMaterial, tintFor, skyAt } from './materials.js';
 import { buildStreet, spriteCloud, roadTitle, rng, SUN } from './world.js';
 import { buildLandmarks, buildCutouts, Train } from './landmarks.js';
-import { Run, KINDS, PICKUPS, START, FINISH, LANES } from './run.js';
+import { Run, KINDS, PICKUPS, START, FINISH, SHOP } from './run.js';
+import { ShopFilm } from './shop.js';
 import { Sound } from './audio.js';
 import { UI } from './ui.js';
 
@@ -15,7 +16,7 @@ const quality = {
   relief: true, crowd: coarse ? 0.72 : 1, dpr: Math.min(devicePixelRatio || 1, coarse ? 1.75 : 2),
 };
 
-const ui = new UI(), sound = new Sound(BASE);
+const ui = new UI(), sound = new Sound(BASE), film = new ShopFilm(sound, calm || !!navigator.connection?.saveData);
 const $ = (id) => document.getElementById(id);
 
 // ---------------------------------------------------------------- loading
@@ -57,7 +58,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.1
 camera.rotation.order = 'YXZ';
 
 let mode = 'load', run = null, lettering, street, atlas, dog, front, shade, blob, train, obstacleCloud, itemCloud, runnerCloud, sunPixels, data;
-let yaw = 0, pitch = 0, yawV = 0, shake = 0, dpr = quality.dpr, clock = 0, runSeed = 1, camX = 0, camY = 1.62, camBack = 2.9, finishT = 0, tear = 0;
+let yaw = 0, pitch = 0, yawV = 0, shake = 0, dpr = quality.dpr, clock = 0, runSeed = 1, camX = 0, camY = 1.62, camBack = 2.9, finishT = 0, tear = 0, stop = null;
 const ambient = [];
 
 function resize() {
@@ -66,6 +67,8 @@ function resize() {
   if (lettering) { lettering.wide.visible = w / h >= 1.15; lettering.tall.visible = !lettering.wide.visible; }
 }
 addEventListener('resize', resize);
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** How sunny it is at a spot, read from the same map the road shader uses. */
 function lightAt(x, s) {
@@ -94,7 +97,7 @@ function stream() {
   queue.sort((a, b) => Math.abs(a.userData.s - at - 12) - Math.abs(b.userData.s - at - 12));
   while (inflight < 6 && queue.length) {
     const m = queue.shift(), u = m.userData; inflight++;
-    texture(`tex/${quality.full ? 'f' : 'm'}/${u.k}.webp`, { aniso: quality.full ? 8 : 4 }).then((t) => { u.pending = t; u.state = 2; }).catch(() => { u.state = 4; }).finally(() => { inflight--; });
+    texture(`tex/${quality.full || u.k === 'L1496' ? 'f' : 'm'}/${u.k}.webp`, { aniso: quality.full ? 8 : 4 }).then((t) => { u.pending = t; u.state = 2; }).catch(() => { u.state = 4; }).finally(() => { inflight--; });
   }
 }
 function settle(dt, all) {                    // upload at most one texture a frame, then cross-fade it in
@@ -111,20 +114,20 @@ const cell = (i, D) => [(i % D.cols) / D.cols, Math.floor(i / D.cols) / D.rows, 
 const DOG_H = 1.42, SX = SUN[0] / SUN[1], SZ = SUN[2] / SUN[1];
 function placeDog(dt) {
   const D = atlas.dog, r = run; let f;
-  const shown = mode === 'run' || mode === 'finish' || mode === 'pause' && r;
+  const shown = mode === 'run' || mode === 'finish' || mode === 'shop' || mode === 'pause' && r, lift = 0.15 * smooth(-4.3, -4.8, r ? r.x : 0);
   dog.visible = shade.visible = blob.visible = !!shown; front.visible = front.userData.shade.visible = front.userData.cast.visible = !shown && mode !== 'load';
   if (!shown) return;
   if (r.air) { const p = Math.min(1, Math.max(0, (6.0 - r.vy) / 12)); f = D.jump[0] + Math.min(D.jump[1] - 1, Math.floor(p * D.jump[1])); }
   else if (r.duck > 0) f = D.duck[0] + 1 + Math.min(5, Math.floor((1 - r.duck / 0.72) * 6));
   else { dog.userData.ph = (dog.userData.ph + dt * (14 + r.v * 1.7)) % D.run[1]; f = D.run[0] + Math.floor(dog.userData.ph); }
-  const c = cell(f, D), W = DOG_H * D.fw / D.fh, foot = r.air ? 0.80 : r.duck > 0 ? 0.86 : 0.89;
+  const c = cell(f, D), size = DOG_H * (mode === 'shop' ? 1 - 0.40 * smooth(-3.2, -7.6, r.x) : 1), W = size * D.fw / D.fh, foot = r.air ? 0.80 : r.duck > 0 ? 0.86 : 0.89;
   dog.material.uniforms.uCell.value.set(...c); shade.material.uniforms.uCell.value.set(...c);
-  dog.scale.set(W, DOG_H, 1); dog.quaternion.copy(camera.quaternion); dog.rotateZ(-r.lean * 0.9 + (r.stumble > 0 ? Math.sin(r.stumble * 26) * 0.12 : 0));
-  dog.position.set(r.x, 0.03 + r.y + DOG_H * (foot - 0.5) * 0.97, -r.s);
+  dog.scale.set(W, size, 1); dog.quaternion.copy(camera.quaternion); dog.rotateZ(-r.lean * 0.9 + (r.stumble > 0 ? Math.sin(r.stumble * 26) * 0.12 : 0));
+  dog.position.set(r.x, lift + 0.03 + r.y + size * (foot - 0.5) * 0.97, -r.s); shade.scale.setScalar(size / DOG_H);
   const lit = lightAt(r.x, r.s + 0.6); dog.userData.l += (lit - dog.userData.l) * Math.min(1, dt * 14); const l = dog.userData.l;
   const amb = skyAt(r.s); dog.material.uniforms.uLight.value.setRGB(0.90 * amb + 0.66 * l, 0.95 * amb + 0.52 * l, 1.02 * amb + 0.34 * l); dog.material.uniforms.uFlash.value = r.power.zoom > 0 ? 0.30 + 0.15 * Math.sin(clock * 18) : 0;
-  shade.position.set(r.x - SX * r.y, 0.024, -r.s - SZ * r.y); shade.material.uniforms.uOpacity.value = 0.62 * l;
-  blob.position.set(r.x, 0.022, -r.s - 0.18); const k = 1 / (1 + r.y * 1.4); blob.scale.set(0.95 * k, 1, 1.25 * k); blob.material.opacity = 0.62 * k;
+  shade.position.set(r.x - SX * r.y, lift + 0.024, -r.s - SZ * r.y); turnShadow(shade, 0.72, camera.rotation.y); shade.material.uniforms.uOpacity.value = 0.62 * l;
+  blob.rotation.y = camera.rotation.y; blob.position.set(r.x - 0.18 * Math.sin(blob.rotation.y), lift + 0.022, -r.s - 0.18 * Math.cos(blob.rotation.y)); const k = 1 / (1 + r.y * 1.4); blob.scale.set(0.95 * k * size / DOG_H, 1, 1.25 * k * size / DOG_H); blob.material.opacity = 0.62 * k;
   if (mode === 'run' && r.safe > 0 && r.stumble <= 0 && r.power.zoom <= 0) dog.visible = Math.floor(clock * 14) % 3 !== 0;
 }
 
@@ -133,6 +136,12 @@ function shadowQuad(h) {
   const g = new THREE.BufferGeometry(), x = -SX * h, z = -SZ * h, w = 0.36;
   g.setAttribute('position', new THREE.Float32BufferAttribute([-w, 0, 0.12, w, 0, 0.12, w + x, 0, z, -w + x, 0, z], 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0.08, 1, 0.08, 1, 0.92, 0, 0.92], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return g;
+}
+
+/** Keeps the shadow under the paws when the view turns: the near edge follows the cut-out, the far edge still leans away from the sun. */
+function turnShadow(m, h, a) {
+  if (m.userData.a === a) return; m.userData.a = a; const p = m.geometry.attributes.position, w = 0.36, c = Math.cos(a), q = Math.sin(a), n = [0.12 * q, 0.12 * c], far = [-SX * h, -SZ * h];
+  p.setXYZ(0, -w * c + n[0], 0, w * q + n[1]); p.setXYZ(1, w * c + n[0], 0, -w * q + n[1]); p.setXYZ(2, w * c + far[0], 0, -w * q + far[1]); p.setXYZ(3, -w * c + far[0], 0, w * q + far[1]); p.needsUpdate = true;
 }
 
 // ---------------------------------------------------------------- building everything
@@ -195,7 +204,7 @@ function drawActors(dt) {
   const at = run ? run.s : START, A = atlas.meta, R = atlas.runners; let n = 0, m = 0, k = 0;
   const runner = (x, s, kind, ph, h) => { if (k < 90) runnerCloud.userData.set(k++, { x, y: 0.0, s, w: h * R.aspect, h, rect: [0, kind / R.n, 1 / R.frames, 1 / R.n], frames: R.frames, phase: ph, tint: tintAt(x, s) }); };
   if (mode !== 'pause') for (const a of ambient) { a.s += a.v * dt; if (a.s < at - 6) { a.s += 240; } }
-  for (const a of ambient) if (a.s < FINISH + 60) runner(a.x, a.s, a.k, a.ph, a.h);
+  for (const a of ambient) if (a.s < FINISH + 60 && !(mode === 'shop' && a.x < 0 && Math.abs(a.s - SHOP.s) < 9)) runner(a.x, a.s, a.k, a.ph, a.h);
   if (run) {
     for (let i = run.oi; i < run.obs.length; i++) {
       const o = run.obs[i]; if (o.s > at + 170) break; if (o.s < at - 6) continue;
@@ -232,20 +241,45 @@ function begin(seed) {
 function pause(on) {
   if (on && mode === 'run') { mode = 'pause'; tear = 0; ui.show('pause'); sound.duck(true); } else if (!on && mode === 'pause') { mode = 'run'; yaw = pitch = yawV = 0; ui.show('run'); sound.duck(false); }
 }
+/** The dog leaves the road, trots through the shop door, and the film takes over from there. */
+const TROT = 1.5;
+function enterShop() {
+  stop = { t: calm ? TROT - 0.25 : 0, x: run.x, s: run.s, cam: camera.position.clone(), pitch: camera.rotation.x, film: false };
+  run.duck = run.stumble = run.lean = 0; run.queued = null; tear = shake = 0; yaw = pitch = yawV = 0; mode = 'shop'; ui.shop(true); sound.play('bark');
+}
+function visit(dt) {
+  const v = stop; v.t += dt;
+  if (!v.film) {
+    const u = Math.min(1, v.t / TROT), k = u * (1.55 - 0.55 * u), j = 1 - k, ox = run.x, os = run.s;
+    const along = (a, b, c, d) => j * j * j * a + 3 * j * j * k * b + 3 * j * k * k * c + k * k * k * d;
+    run.x = along(v.x, v.x, -4.4, -9.2); run.s = along(v.s, v.s + 5, SHOP.s, SHOP.s); if (dt > 0) run.v = Math.hypot(run.x - ox, run.s - os) / dt;
+    if (run.y > 0 || run.vy > 0) { run.vy -= 15.5 * dt; run.y = Math.max(0, run.y + run.vy * dt); if (!run.y) run.vy = 0; }
+    sound.drive(run.v, run.s, run.air);
+    if (v.t >= TROT - 0.25) { v.film = true; film.start(); }
+  } else if (film.step(dt)) leaveShop();
+}
+function leaveShop() {
+  if (mode !== 'shop') return;
+  film.stop(); run.leaveShop(); stop = null; mode = 'run'; acc = 0; yaw = pitch = yawV = 0; camX = run.x * 0.62; camera.rotation.y = 0; dog.userData.l = lightAt(run.x, run.s);
+  ui.shop(false); sound.play('ball');
+}
 function act(a) {
   sound.unlock();
   if (mode === 'run') run.input(a);
 }
 ui.on('start', () => { if (mode === 'title' || mode === 'results') begin(); });
 ui.on('resume', () => pause(false)); ui.on('pause', () => pause(mode === 'run')); ui.on('north', () => { yaw = pitch = yawV = 0; });
-ui.on('mute', () => ui.muted(sound.toggle()));
+ui.on('leave', leaveShop); ui.on('mute', () => ui.muted(sound.toggle()));
 
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'duck', KeyS: 'duck' }[e.code];
   if (e.code === 'KeyM') return ui.muted(sound.toggle());
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'run' || mode === 'pause') { e.preventDefault(); pause(mode === 'run'); } return; }
   const onButton = e.target.closest?.('button, a');
+  // the first moments ignore keys, so a jump pressed on the way in does not skip the scene
+  if (mode === 'shop') { if (k || e.code === 'Escape' || e.code === 'Enter') { if (!onButton) e.preventDefault(); if (stop.t > 1.4 && !e.repeat && (e.code === 'Escape' || !onButton && (e.code === 'Space' || e.code === 'Enter'))) leaveShop(); } return; }
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'run' || mode === 'pause') { e.preventDefault(); pause(mode === 'run'); } return; }
+
   if (mode === 'run' && k) { e.preventDefault(); if (!e.repeat) act(k); }
   else if (!onButton && (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') && (mode === 'title' || mode === 'results')) { e.preventDefault(); sound.unlock(); begin(); }
   else if (!onButton && mode === 'pause' && e.code === 'Space') { e.preventDefault(); pause(false); }
@@ -259,7 +293,7 @@ view.addEventListener('pointermove', (e) => {
 });
 const up = (e) => { if (ptr && mode === 'run' && !ptr.used && performance.now() - ptr.t < 260) act('jump'); ptr = null; };
 view.addEventListener('pointerup', up); view.addEventListener('pointercancel', () => { ptr = null; });
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); film.hold(document.hidden); sound.hold(document.hidden); });
 
 function handle(ev) {
   switch (ev.type) {
@@ -268,11 +302,12 @@ function handle(ev) {
     case 'lane': sound.play('lane'); break;
     case 'land': sound.play('land'); shake = Math.max(shake, 0.03); break;
     case 'take': sound.play(ev.item, ev.combo); ui.take(ev); break;
-    case 'crash': sound.play('oww'); shake = 0.34; tear = calm ? 0 : 0.42; ui.toast('stumble'); break;
+    case 'crash': sound.play('oww'); shake = 0.34; tear = calm ? 0 : 0.42; ui.toast('stumble', ev.kind); break;
     case 'smash': sound.play('smash'); shake = 0.16; ui.pop('+50'); break;
     case 'shield': sound.play('smash'); shake = 0.2; ui.power(null); ui.toast('shield'); break;
     case 'clear': ui.pop('+25'); break;
     case 'powerEnd': if (!Object.values(run.power).some((v) => v > 0)) ui.power(null); break;
+    case 'shop': enterShop(); break;
     case 'finish': mode = 'finish'; finishT = 0; throwConfetti(); sound.play('finish'); ui.finish(); break;
   }
 }
@@ -283,6 +318,10 @@ function placeCamera(dt) {
   if (mode === 'title' || (mode === 'results' && !r)) {
     if (!ptr) { yaw += yawV * dt; yawV *= Math.exp(-dt * 4); }
     const tall = camera.aspect < 1.15; camera.position.set(tall ? 0 : 0.12, tall ? 2.1 : 1.72, -(START - (tall ? 4.4 : 4.1))); camera.rotation.set((tall ? -0.158 : -0.072) + pitch, yaw, 0); shared.uBend.value.set(0, 0); return;
+  }
+  if (mode === 'shop') {
+    if (stop.film) return; const k = smooth(0, 0.86, stop.t / TROT), narrow = camera.aspect < 0.9, c = stop.cam, m = (a, b) => a + (b - a) * k;
+    camera.position.set(m(c.x, narrow ? 0.4 : -2.4), m(c.y, 1.62), m(c.z, -SHOP.s)); camera.rotation.set(m(stop.pitch, narrow ? 0.02 : 0.06), k * Math.PI / 2, 0); shared.uBend.value.set(0, 0); return;
   }
   const portrait = camera.aspect < 0.9, follow = portrait ? 0.76 : 0.62, back = (portrait ? 3.7 : 3.15) + (zoomed ? 0.5 : 0), high = portrait ? 2.05 : 1.72;
   camX += (r.x * follow - camX) * Math.min(1, dt * 7); camY += (high + r.y * 0.28 - camY) * Math.min(1, dt * 8); camBack += (back - camBack) * Math.min(1, dt * 3);
@@ -306,8 +345,9 @@ function step(dt) {
   if (mode !== 'pause') { clock += dt; shared.uTime.value = clock; }
   if (mode === 'run') {
     acc = Math.min(acc + dt, 0.1); while (acc >= 1 / 120) { run.step(1 / 120); acc -= 1 / 120; }
-    for (const e of run.events) handle(e); run.events.length = 0; sound.drive(run.v, run.s, run.air || run.duck > 0); ui.live(run, data);
-  } else if (mode === 'finish') {
+    for (const e of run.events) handle(e); run.events.length = 0; if (mode === 'run') { sound.drive(run.v, run.s, run.air || run.duck > 0); ui.live(run, data); if (run.s > 620 && run.s < SHOP.at) film.load(); }
+  } else if (mode === 'shop') visit(dt);
+  else if (mode === 'finish') {
     finishT += dt; run.v *= Math.exp(-dt * 1.1); run.s += run.v * dt; run.x += (0 - run.x) * dt * 2; run.y = Math.max(0, run.y + run.vy * dt); run.vy -= 15 * dt; if (run.y <= 0) run.vy = 0;
     if (finishT > 2.1) { mode = 'results'; ui.results(run); sound.finale(); }
   } else if (mode === 'results' && run) { run.v *= Math.exp(-dt * 1.1); run.s += run.v * dt * 0.3; }
@@ -321,7 +361,7 @@ function step(dt) {
   }
   drawActors(dt); drawConfetti(dt); streamT -= dt; if (streamT <= 0) { streamT = 0.25; stream(); } settle(dt);
   ui.compass(yaw, run ? run.s : START, data);
-  tear = Math.max(0, tear - dt); draw();
+  tear = Math.max(0, tear - dt); if (!film.covers) draw();
 }
 
 /** On a stumble the view tears into bands that do not line up, the way street imagery does when a frame is stitched wrong. */
@@ -342,7 +382,7 @@ function governor(dt) {
 }
 
 // Hooks for automated checks (?debug): step the game without a real-time clock.
-if (params.has('debug')) window.__game = { step: (n = 1, dt = 1 / 60) => { renderer.setAnimationLoop(null); for (let i = 0; i < n; i++) step(dt); return state(); }, state: () => state(), begin, pause, act, look: (y, p = 0) => { yaw = y; pitch = p; }, jumpTo: (s) => { run.s = s; run.oi = run.ii = 0; seedAmbient(s); streamT = 0; }, flush: () => { stream(); settle(9, true); settle(9); return queue.length === 0 && inflight === 0 && !street.fronts.some((m) => m.userData.state === 1 || m.userData.state === 2); }, settled: () => queue.length === 0 && inflight === 0 && !street.fronts.some((m) => m.userData.state === 2), info: () => ({ ...renderer.info.render, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries }), hide: (v) => { document.body.classList.toggle('noui', v); }, get run() { return run; }, get mode() { return mode; }, scene, shared, camera, renderer };
+if (params.has('debug')) window.__game = { step: (n = 1, dt = 1 / 60) => { renderer.setAnimationLoop(null); for (let i = 0; i < n; i++) step(dt); return state(); }, state: () => state(), begin, pause, act, film, leaveShop, look: (y, p = 0) => { yaw = y; pitch = p; }, jumpTo: (s) => { run.s = s; run.oi = run.ii = 0; seedAmbient(s); streamT = 0; }, flush: () => { stream(); settle(9, true); settle(9); return queue.length === 0 && inflight === 0 && !street.fronts.some((m) => m.userData.state === 1 || m.userData.state === 2); }, settled: () => queue.length === 0 && inflight === 0 && !street.fronts.some((m) => m.userData.state === 2), info: () => ({ ...renderer.info.render, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries }), hide: (v) => { document.body.classList.toggle('noui', v); }, get run() { return run; }, get mode() { return mode; }, scene, shared, camera, renderer };
 const state = () => ({ mode, s: run?.s, v: run?.v, t: run?.t, score: run?.score, hits: run?.hits, bones: run?.bones, smiskis: run?.smiskis.length });
 
 boot().catch((e) => { console.error(e); ui.fail(); });

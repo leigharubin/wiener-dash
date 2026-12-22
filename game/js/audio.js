@@ -15,6 +15,18 @@ export class Sound {
     for (const [k, u] of [['crowd', 'game/audio/crowd.mp3'], ['bark', 'game/audio/bark.mp3'], ['oww', 'audio/oww.mp3']]) fetch(this.base + (u.startsWith('audio') ? '../' + u : u.slice(5))).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).then((b) => { this.buf[k] = b; if (k === 'crowd') this.loop(b); }).catch(() => {});
     this.music = new Audio(this.base + '../audio/background_music.mp3'); this.music.loop = true; this.music.preload = 'none'; this.music.volume = 0.2; this.music.muted = !this.on;
   }
+  /** Adds a recording after the start, for sounds only some runs need. */
+  load(k, url) { if (this.ctx) fetch(url).then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).then((b) => { this.buf[k] = b; }).catch(() => {}); }
+  /** Indoors: the crowd goes quiet and dull behind the door, and the film's own sound plays. */
+  film(on) {
+    if (!this.ctx) return; const now = this.ctx.currentTime;
+    this.lp.frequency.setTargetAtTime(on ? 420 : 9000, now, on ? 0.12 : 0.3); this.fade(this.bed, on ? 0.16 : 0.55, on ? 0.5 : 0.8); this.music.volume = on ? 0.08 : 0.2;
+    if (on && !this.buf.shop) this.play('bell');
+    if (on && this.buf.shop) { const s = this.reel = this.ctx.createBufferSource(); s.buffer = this.buf.shop; s.connect(this.sfx); s.start(); }
+    if (!on && this.reel) { try { this.reel.stop(now + 0.05); } catch { /* already over */ } this.reel = null; }
+  }
+  /** Silence while the tab is in the background. */
+  hold(on) { if (this.ctx) (on ? this.ctx.suspend() : this.ctx.resume()).catch(() => {}); if (!this.music) return; if (on) { this.wasOn = !this.music.paused; this.music.pause(); } else if (this.wasOn) this.music.play().catch(() => {}); }
   loop(b) { const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(this.lp); s.start(); }
   start() { this.unlock(); if (!this.ctx) return; this.fade(this.bed, 0.55, 1.2); this.music.volume = 0.2; this.music.play().catch(() => {}); }
   fade(g, v, t = 0.3) { const now = this.ctx.currentTime; g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(v, now, t / 3); }
@@ -45,6 +57,7 @@ export class Sound {
       case 'smiski': [784, 988, 1175, 1568, 1976].forEach((f, i) => this.tone(f, i * 0.085, 0.6, { v: 0.13 })); break;
       case 'smash': this.hiss(0, 0.26, 1300, { to: 300, v: 0.4 }); this.tone(170, 0, 0.2, { to: 55, v: 0.32 }); break;
       case 'oww': this.hiss(0, 0.2, 900, { to: 220, v: 0.4 }); this.tone(130, 0, 0.18, { to: 48, v: 0.35 }); if (!this.sample('oww', 0.75)) this.tone(520, 0.05, 0.3, { to: 260, type: 'sawtooth', v: 0.1 }); break;
+      case 'bell': [[2350, 0], [3520, 0], [4700, 0], [2350, 0.16], [3520, 0.16]].forEach(([f, t], i) => this.tone(f, t, 0.9 - i * 0.1, { v: 0.10 - i * 0.012, a: 0.002 })); break;
       case 'bark': if (!this.sample('bark', 0.9)) { this.tone(420, 0, 0.12, { to: 260, type: 'sawtooth', v: 0.14 }); } break;
       case 'finish': this.sample('bark', 0.9); [523, 659, 784, 1047].forEach((f, i) => { this.tone(f, i * 0.12, 0.7, { type: 'triangle', v: 0.16 }); }); this.fade(this.bed, 1.0, 0.4); break;
     }

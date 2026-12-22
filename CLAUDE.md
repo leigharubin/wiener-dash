@@ -20,6 +20,7 @@ Then open `http://127.0.0.1:8123/`. There is no build step and nothing to instal
 | `game/credits.html` | Data and photo credits. The licences require this page, so keep it linked |
 | `game/js/main.js` | Loading, game flow, camera, controls, texture streaming |
 | `game/js/run.js` | Rules of the run: lanes, jumps, obstacles, pickups, Smiskis. No rendering |
+| `game/js/shop.js`, `game/film` | The treat stop at Aurora Hardware: a 10 second film in a wide and a tall cut, its sound as a separate file so the mute button works, and one still per shot for browsers that will not play it |
 | `game/js/world.js` | Builds the street: storefront relief, side streets, ground, road markings |
 | `game/js/landmarks.js` | Williamsburg Bridge, signals, street signs, crowd, trees, place labels |
 | `game/js/materials.js` | Shaders and the shared sunlight |
@@ -55,8 +56,9 @@ Storefront pictures are named by side and position: `L1472` is the west side at 
 
 ## Changing things
 
-- Game balance: constants at the top of `game/js/run.js`. `buildCourse` must always leave one way through each row.
+- Game balance: constants at the top of `game/js/run.js`. `buildCourse` must always leave one way through each row, and biscuits must only lie on a way through. Other marathoners move, so `headStart` times them to be level with their row when the dog arrives.
 - Hidden Smiskis: `SMISKIS` in `game/js/run.js` (position, lane, landmark name).
+- The treat stop: `SHOP` in `game/js/run.js` says where the run hands over, where it picks up again and how much road stays clear around it. `SHOTS` and `LENGTH` in `game/js/shop.js` must match the film.
 - A storefront: replace `game/tex/f/<key>.webp` and the half-size copy in `game/tex/m/`, keeping the aspect ratio.
 - Sun direction: `SUN` in `game/js/world.js` must match the baked maps `game/tex/sun.webp` and `game/tex/sunw.webp`.
 - Before pushing, check desktop, phone portrait and phone landscape, and that `/gym/` still opens.

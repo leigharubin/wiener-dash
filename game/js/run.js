@@ -5,17 +5,17 @@ export const START = 268, FINISH = 2062;
 export const LANES = [-2.25, 0, 2.25];
 export const GRAVITY = 15.5, JUMP_V = 6.0, DUCK_TIME = 0.72;
 
-/** How each thing on the road can be passed. `clear` is the jump height needed (0 = cannot jump it). */
+/** How each thing on the road can be passed. `clear` is the jump height needed (0 = too tall, go around). `tip` is shown after a stumble. */
 export const KINDS = {
-  sawhorse: { w: 2.15, h: 1.0, clear: 0.62, under: true },
-  trash: { w: 1.75, h: 0.9, clear: 0.50 },
-  cone: { w: 1.9, h: 0.82, clear: 0.42 },
-  table: { w: 2.2, h: 1.28, clear: 0, under: true },
-  bike: { w: 0.82, h: 1.2, clear: 0 },
-  barrel: { w: 0.66, h: 1.12, clear: 0 },
-  boxes: { w: 0.85, h: 1.35, clear: 0 },
-  stroller: { w: 0.72, h: 1.1, clear: 0 },
-  runner: { w: 0.8, h: 1.78, clear: 0, moves: 3.4 },
+  sawhorse: { w: 2.15, h: 1.0, clear: 0.62, under: true, tip: 'Jump it or duck under' },
+  trash: { w: 1.75, h: 0.9, clear: 0.50, tip: 'Jump over trash bags' },
+  cone: { w: 1.9, h: 0.82, clear: 0.42, tip: 'Jump over cones' },
+  table: { w: 2.2, h: 1.28, clear: 0, under: true, tip: 'Duck under tables' },
+  bike: { w: 0.82, h: 1.2, clear: 0, tip: 'Go around bikes' },
+  barrel: { w: 0.66, h: 1.12, clear: 0, tip: 'Go around barrels' },
+  boxes: { w: 0.85, h: 1.35, clear: 0, tip: 'Go around box carts' },
+  stroller: { w: 0.72, h: 1.1, clear: 0, tip: 'Go around strollers' },
+  runner: { w: 0.8, h: 1.78, clear: 0, moves: 3.4, tip: 'Go around runners' },
 };
 export const PICKUPS = {
   bone: { w: 0.42, h: 0.42, pts: 10 },
@@ -35,9 +35,24 @@ export const SMISKIS = [
   { s: 1716, lane: 0, near: "The Turkey's Nest" },
 ];
 
+/**
+ * The treat stop at Aurora Hardware. The run hands over at `at` and picks up again at `out`; `s` is the middle of the door.
+ * `clear` keeps the road empty on both sides of it, so nobody trips on the way in or out.
+ */
+export const SHOP = { s: 1499.3, at: 1491, out: 1502.6, outX: -5.6, clear: [1466, 1536], treats: 5, near: 'Aurora Hardware' };
+
 export const speedAt = (s) => 11.5 + 7.5 * Math.min(1, Math.max(0, (s - START) / (FINISH - START)) ** 0.85);
 
-/** Lays out the whole course up front. Every row leaves at least one way through. */
+/** When a clean run reaches each metre of the avenue. */
+const arrival = (() => {
+  const t = new Float32Array(FINISH - START + 2); let s = START, v = 0, now = 0, m = 0;
+  while (m < t.length) { v += (speedAt(s) - v) * Math.min(1, 2.6 / 120); s += v / 120; now += 1 / 120; while (m < t.length && s >= START + m) t[m++] = now; }
+  return (at) => t[Math.min(t.length - 1, Math.max(0, Math.round(at - START)))];
+})();
+/** Other marathoners jog on while you close in, so they set off early enough to be level with their row when you get there. */
+const headStart = (s, pace) => { let from = s; for (let i = 0; i < 6; i++) from = s - pace * (arrival(s) - arrival(from - 90)); return from; };
+
+/** Lays out the whole course up front. Every row leaves at least one way through, and biscuits only ever lie on a way through. */
 export function buildCourse(seed) {
   const r = rng(seed), pick = (a) => a[Math.floor(r() * a.length)], obs = [], items = [];
   const solid = ['bike', 'barrel', 'boxes', 'stroller', 'runner', 'runner', 'runner'], low = ['trash', 'cone', 'sawhorse'];
@@ -49,6 +64,7 @@ export function buildCourse(seed) {
     const v = speedAt(s), prog = (s - START) / (FINISH - START), gap = v * (1.42 - 0.42 * prog) + r() * 5;
     const smiski = SMISKIS.find((k) => Math.abs(k.s - s) < 11);
     if (smiski) { s = smiski.s + 12; continue; }                                  // leave breathing room around them
+    if (s > SHOP.clear[0] && s < SHOP.clear[1]) { s = SHOP.clear[1]; continue; }
     const k = r();
     const mid = s + gap * 0.5;
     if (k < 0.30) {                                                               // one lane blocked
@@ -77,7 +93,11 @@ export function buildCourse(seed) {
     }
     s += gap;
   }
+  for (const list of [obs, items]) for (let i = list.length; i--;) if (list[i].s > SHOP.clear[0] && list[i].s < SHOP.clear[1]) list.splice(i, 1);
+  for (let i = 0; i < 6; i++) items.push({ type: 'bone', lane: i < 2 ? 1 : 0, s: 1480.5 + i * 1.7, y: 0.32 });      // a trail to the shop door
+  bones(1, SHOP.out + 9, 10);                                                                                     // and one to pick up afterwards
   for (const k of SMISKIS) items.push({ type: 'smiski', lane: k.lane, s: k.s, y: 0.12, near: k.near });
+  for (const o of obs) { o.row = o.s; if (KINDS[o.kind].moves) o.s = headStart(o.s, KINDS[o.kind].moves); }
   obs.sort((a, b) => a.s - b.s); items.sort((a, b) => a.s - b.s);
   obs.forEach((o) => { o.x = LANES[o.lane]; o.hit = false; o.s0 = o.s; });
   items.forEach((o) => { o.x = LANES[o.lane]; o.got = false; });
@@ -151,7 +171,14 @@ export class Run {
       else if (o.s < this.s - 0.7 && !o.missed) { o.missed = true; if (o.type === 'bone') this.combo = 0; }
     }
     this.score += this.v * dt * 0.8;
+    if (s0 < SHOP.at && this.s >= SHOP.at) this.emit('shop');
     if (this.s >= FINISH && !this.done) { this.done = true; this.emit('finish'); }
+  }
+
+  /** Out of the shop and across the pavement to the middle lane, with treats in the tally and a burst of zoomies while you find your feet. */
+  leaveShop() {
+    this.s = SHOP.out; this.x = SHOP.outX; this.lane = 1; this.y = this.vy = this.duck = this.lean = this.stumble = 0; this.queued = null; this.v = 9;
+    this.bones += SHOP.treats; this.score += SHOP.treats * 50; this.power.zoom = PICKUPS.ball.time; this.safe = Math.max(this.safe, PICKUPS.ball.time);
   }
 
   take(o) {

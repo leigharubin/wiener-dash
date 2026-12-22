@@ -1,4 +1,4 @@
-import { START, FINISH, SMISKIS, PICKUPS } from './run.js';
+import { START, FINISH, SMISKIS, PICKUPS, KINDS, SHOP } from './run.js';
 
 const $ = (id) => document.getElementById(id);
 const SVG = 'http://www.w3.org/2000/svg';
@@ -11,7 +11,7 @@ export class UI {
   constructor() {
     this.fn = {}; this.lastAddr = ''; this.power_ = null;
     const go = (id, name) => $(id).addEventListener('click', (e) => { e.currentTarget.blur(); this.fn[name]?.(); });
-    go('start', 'start'); go('again', 'start'); go('resume', 'resume'); go('pause', 'pause'); go('north', 'north'); go('mute', 'mute');
+    go('start', 'start'); go('again', 'start'); go('resume', 'resume'); go('pause', 'pause'); go('north', 'north'); go('mute', 'mute'); go('leave', 'leave');
     for (let i = 0; i < 5; i++) { const li = document.createElement('li'); li.append(figure()); $('smiskis').append(li); }
     const touch = matchMedia('(pointer: coarse)').matches, keys = $('keys');
     if (touch) keys.textContent = 'Swipe to change lanes, up to jump, down to duck';
@@ -24,6 +24,7 @@ export class UI {
     document.body.dataset.screen = s; $('photo').hidden = s !== 'results';
     if (s === 'run') { $('view').focus({ preventScroll: true }); $('powerbar').hidden = !this.power_; }
     if (s === 'title') this.address('Bedford Ave & Broadway');
+    if (s === 'shop') $('powerbar').hidden = true;
     if (s === 'pause') { $('powerbar').hidden = true; $('say').textContent = 'Paused'; }
   }
   muted(m) { $('mute').setAttribute('aria-pressed', String(m)); $('mute').setAttribute('aria-label', m ? 'Turn sound on' : 'Mute sound'); }
@@ -78,12 +79,19 @@ export class UI {
     if (this.power_) { const [k, t] = this.power_; $('powerfill').style.transform = `scaleX(${Math.max(0, r.power[k] / t)})`; if (r.power[k] <= 0) this.power(null); }
   }
   power(k) { this.power_ = k ? [k, Object.values(PICKUPS).find((p) => p.power === k).time] : null; $('powerbar').hidden = !k; if (k) $('powername').textContent = NAMES[k]; }
-  pop(text, big) { const s = document.createElement('span'); s.textContent = text; if (big) s.className = 'big'; s.style.left = `${(Math.random() - 0.5) * 60}px`; $('pops').append(s); s.addEventListener('animationend', () => s.remove()); while ($('pops').childElementCount > 6) $('pops').firstChild.remove(); }
+  pop(text, kind) { const s = document.createElement('span'); s.textContent = text; if (kind) s.className = kind === true ? 'big' : kind; s.style.left = kind === 'tip' ? '0' : `${(Math.random() - 0.5) * 60}px`; $('pops').append(s); s.addEventListener('animationend', () => s.remove()); while ($('pops').childElementCount > 6) $('pops').firstChild.remove(); }
   take(e) {
     if (e.power) { this.power(e.power); this.pop(NAMES[e.power], true); } else if (e.item === 'smiski') { this.pop(`Smiski at ${e.near}`, true); $('say').textContent = `Found a Smiski at ${e.near}`; } else if (e.item !== 'bone' || e.combo % 10 === 0) this.pop(`+${e.pts}`);
     if (e.item === 'smiski') $('smiskis').setAttribute('aria-label', `Smiskis found: ${(this.found = (this.found || 0) + 1)} of 5`);
   }
-  toast(k) { this.pop(k === 'shield' ? 'Bagel took the hit' : 'Oof', true); }
+  /** After a stumble, says how that thing can be passed. */
+  toast(k, kind) { if (k === 'shield') { this.pop('Bagel took the hit', true); return; } $('pops').replaceChildren(); this.pop('Oof', true); this.pop(KINDS[kind].tip, 'tip'); $('say').textContent = `Stumble. ${KINDS[kind].tip}.`; }
+  /** The card reads like the inside view of a shop on a map. */
+  shop(on) {
+    $('place').textContent = on ? '136 Bedford Ave, Brooklyn' : 'Brooklyn, New York'; $('meta').textContent = on ? 'Race clock stopped' : 'Marathon Sunday, Nov 2026';
+    if (on) { this.show('shop'); this.address(SHOP.near); $('say').textContent = `Inside ${SHOP.near} for pets and treats. The race clock is stopped.`; }
+    else { this.n = 7; this.show('run'); this.power('zoom'); this.pop(`+${SHOP.treats} biscuits`, true); $('say').textContent = `Back in the race with ${SHOP.treats} more biscuits.`; }
+  }
   finish() { this.power(null); this.show('finish'); this.address('McCarren Park'); this.pop('Finish!', true); }
 
   results(r) {

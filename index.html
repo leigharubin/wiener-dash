@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Wiener Dash: Bedford Avenue</title>
 <meta name="description" content="A long-haired dachshund runs the New York City marathon up Bedford Avenue in Williamsburg, Brooklyn.">
@@ -26,6 +26,11 @@
 <canvas id="view" tabindex="0" aria-label="Street-level view of Bedford Avenue. Arrow keys move the dachshund."></canvas>
 <div id="shadeTop" aria-hidden="true"></div>
 <img id="photo" width="1376" height="768" alt="The dachshund at the finish line in McCarren Park wearing a marathon medal" hidden>
+
+<div id="shop" aria-hidden="true">
+  <img id="shopstill" width="1280" height="720" alt="">
+  <video id="shopfilm" width="1280" height="720" muted playsinline disablepictureinpicture disableremoteplayback preload="none" tabindex="-1"></video>
+</div>
 
 <header class="plate" id="card">
   <p id="addr">Bedford Ave</p>
@@ -55,6 +60,10 @@
   <h2>Paused</h2>
   <p>Drag to look around Bedford Avenue.</p>
   <button id="resume" class="go" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15.500 12 7.500l8 8"/></svg><span>Keep running</span></button>
+</section>
+
+<section id="inshop">
+  <button id="leave" class="go" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15.500 12 7.500l8 8"/></svg><span>Back to the race</span></button>
 </section>
 
 <section id="results" class="plate" aria-labelledby="resulthead">

@@ -104,8 +104,9 @@ function facadeGeometry(f, detail) {
     const dep = Math.min(f.dep, w), k = dep / w, z0 = -f.s0 + 0.02, xa = side < 0 ? -f.d - dep : f.d, U = side < 0 ? [0, k] : [1 - k, 1], y1 = WALK_Y + h;
     q.add([xa, WALK_Y, z0], [xa + dep, WALK_Y, z0], [xa + dep, y1, z0], [xa, y1, z0], [U[0], 0], [U[1], 0], [U[1], 1], [U[0], 1], 1.34);
   }
-  for (const [u0, v0, u1, v1] of f.aw) {                       // sloped fabric awnings
-    const m = v0 + (v1 - v0) * 0.74, o = Math.min(1.15, (v1 - v0) * h * 1.15), top = side < 0 ? 1.45 : 0.82;
+  for (const [u0, v0, u1, v1, lip = 0.74] of f.aw) {           // fabric awnings: sloped, or a box when the front face starts high up
+    const m = v0 + (v1 - v0) * lip, o = Math.min(lip < 0.5 ? 1 : 1.15, (v1 - v0) * h * 1.15), top = side < 0 ? 1.45 : 0.82;
+    q.add(P(u0, v1, 0.02), P(u1, v1, 0.02), P(u1, v1, o), P(u0, v1, o), T(u0, v1 - 0.002), T(u1, v1 - 0.002), T(u1, v1 - 0.002), T(u0, v1 - 0.002), 0.3);
     q.add(P(u0, m, o), P(u1, m, o), P(u1, v0, 0.05), P(u0, v0, 0.05), T(u0, m), T(u1, m), T(u1, v0), T(u0, v0), top);
     q.add(P(u0, v1, o), P(u1, v1, o), P(u1, m, o), P(u0, m, o), T(u0, v1), T(u1, v1), T(u1, m), T(u0, m), front);
     const sL = side < 0 ? 1.3 : 0.7, nL = side < 0 ? 0.5 : 0.48;

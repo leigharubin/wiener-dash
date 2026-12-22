@@ -3,9 +3,11 @@
 import * as THREE from '../lib/three.module.js';
 import * as M from './materials.js';
 import { Solids, spriteCloud, rng, KERB, wallLight } from './world.js';
-import { START, FINISH } from './run.js';
+import { START, FINISH, SHOP } from './run.js';
 
 const GREY = [0.46, 0.48, 0.47], DARK = [0.13, 0.135, 0.15], STEEL = [0.40, 0.44, 0.43], GALV = [0.52, 0.54, 0.55], YEL = [0.86, 0.60, 0.05];
+/** The gap in the crowd and the tape in front of the hardware store. */
+const atDoor = (x, s, m = 0) => x < 0 && s > SHOP.s - 4.4 - m && s < SHOP.s + 5.4 + m;
 export const DECKS = [[366, 370.5, 'walk'], [373.5, 385, 'road'], [386.5, 396, 'rail'], [397.5, 409.5, 'road'], [411.5, 415.5, 'walk']];
 
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
@@ -152,6 +154,7 @@ export function buildLandmarks(data, tex, pois) {
   const tape = P.add(256, 16, (g, w, h) => { g.fillStyle = '#1f63d6'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, 0, w, 3); });
   for (const sd of [-1, 1]) for (let s = START - 92; s < FINISH + 40; s += 2.4) {
     if (data.cross.some((c) => (!c.side || c.side === sd) && Math.abs(c.s - s) < c.w / 2 + 1.2)) continue;
+    if (atDoor(sd, s, 0) || atDoor(sd, s + 2.4, 0)) continue;
     const y = (t) => 0.98 - 0.09 * Math.sin(Math.PI * t) + 0.02 * Math.sin(s), L = sd < 0 ? [1.2, 1.15, 1.05] : [0.75, 0.8, 0.92];
     for (let i = 0; i < 2; i++) Q.add([sd * 4.78, y(i / 2), -(s + i * 1.2)], [sd * 4.78, y((i + 1) / 2), -(s + (i + 1) * 1.2)], [sd * 4.78, y((i + 1) / 2) + 0.055, -(s + (i + 1) * 1.2)], [sd * 4.78, y(i / 2) + 0.055, -(s + i * 1.2)], tape.uv, L);
   }
@@ -239,7 +242,7 @@ export function buildCutouts(data, atlas, lightAt, quality) {
     for (let i = 0; i < 5; i++) { const k = someone(sd); place(k, sd * (6.6 + r() * 2.5), c.s + (r() - 0.5) * c.w * 0.8, sd, 1.72); }
     if (r() < 0.45) { const k = 'fu_police', h = 1.75; stuff.push({ x: sd * 15.5, y: 0, s: c.s, w: h * asp(k), h, rect: rect(k), flip: sd > 0, ...L(sd * 15, c.s) }); }
   }
-  const put = (k, x, s, h, o = {}) => stuff.push({ x, y: 0.14, s, w: h * asp(k), h, rect: rect(k), ...L(x, s), ...o });
+  const put = (k, x, s, h, o = {}) => (k !== 'fu_hydrant' && atDoor(x, s, 3)) || stuff.push({ x, y: 0.14, s, w: h * asp(k), h, rect: rect(k), ...L(x, s), ...o });
   for (const s of data.hydrants) put('fu_hydrant', -4.98, s, 0.82);
   for (const c of data.cross) for (const sd of [-1, 1]) if (!c.side || c.side === sd) { put('fu_can', sd * 5.5, c.s - c.w / 2 - 2.6, 1.0); if (r() < 0.4) put('fu_news', sd * 5.7, c.s + c.w / 2 + 3.4, 1.15); }
   for (let s = 440; s < 1690; s += 21 + r() * 22) { const sd = r() < 0.5 ? -1 : 1; if (cross(s, sd, 4)) continue; const k = ['fu_bikes', 'fu_planter', 'fu_bikes', 'fu_link', 'fu_mailbox', 'fu_planter'][Math.floor(r() * 6)]; put(k, sd * (k === 'fu_link' ? 5.6 : 7.3 + r()), s, { fu_bikes: 1.1, fu_planter: 0.95, fu_link: 2.9, fu_mailbox: 1.3 }[k]); }
@@ -247,7 +250,7 @@ export function buildCutouts(data, atlas, lightAt, quality) {
   put('fu_truck', 8.3, 966, 3.1); put('fu_subway', 7.2, 1297, 3.2); put('fu_subway', 7.4, 1312, 3.2); put('fu_subway', -7.2, 1281, 3.2);
   put('fu_potty', -7.9, 1722, 2.35); put('fu_potty', -9.2, 1722, 2.35); put('fu_potty', -10.5, 1722, 2.35);
   const opt = { fadeNear: 2.0 };
-  const t = spriteCloud(trees, atlas.trees, { fadeNear: 4.5 }), p = spriteCloud(people, atlas.people, opt), f = spriteCloud(stuff, atlas.props, opt);
+  const t = spriteCloud(trees, atlas.trees, { fadeNear: 4.5 }), p = spriteCloud(people.filter((o) => !atDoor(o.x, o.s)), atlas.people, opt), f = spriteCloud(stuff, atlas.props, opt);
   root.add(t, f, p); root.userData = { people: people.length, trees: trees.length, stuff: stuff.length };
   return root;
 }

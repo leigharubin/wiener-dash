@@ -13,7 +13,7 @@ html, body { height: 100%; overflow: hidden; background: var(--ink); color: var(
 body { user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
 [hidden] { display: none !important; }
 /* overflow must stay hidden here: text that spills out of this box widens the page on phones and pushes every control off screen */
-.sr { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); font-size: 1px; line-height: 1px; }
+.sr { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 ::selection { background: var(--blue); color: #fff; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 a { color: inherit; text-underline-offset: 3px; }
@@ -26,6 +26,14 @@ body[data-screen="run"] #view { cursor: none; }
 #shadeTop { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 58%, rgb(8 12 24 / 0.30) 100%); }
 #photo { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 58% 40%; animation: develop 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes develop { from { filter: blur(18px) brightness(1.5); transform: scale(1.04); } to { filter: none; transform: none; } }
+
+/* the hardware store: a film over the street, or slow stills where the film cannot play */
+#shop { position: fixed; inset: 0; overflow: hidden; background: #17110b; opacity: 0; visibility: hidden; transition: opacity 340ms ease-out, visibility 0s 340ms; }
+#shop.on { opacity: 1; visibility: visible; transition: opacity 340ms ease-out; }
+#shop > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; }
+#shopfilm { opacity: 0; } #shop.moving #shopfilm { opacity: 1; }
+#shopstill.drift { animation: drift 5s ease-out both; }
+@keyframes drift { from { transform: scale(1); } to { transform: scale(1.06); } }
 
 .plate { background: var(--plate); border-radius: var(--r); }
 #card { position: fixed; left: calc(var(--gap) + var(--safe-l)); top: calc(var(--gap) + var(--safe-t)); min-width: 264px; padding: 12px 20px 12px 16px; }
@@ -50,6 +58,8 @@ body[data-screen="run"] #view { cursor: none; }
 #title, #paused { position: fixed; left: 50%; bottom: calc(28px + var(--safe-b) + 24px); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; width: max-content; max-width: calc(100vw - 32px); }
 .keys, #paused p { padding: 6px 12px; font-size: 14px; color: #fff; background: var(--plate); border-radius: var(--r); }
 .keys kbd { display: inline-block; min-width: 24px; margin: 0 4px 0 12px; padding: 0 4px; font: inherit; line-height: 22px; text-align: center; background: rgb(255 255 255 / 0.18); border-radius: var(--r); } .keys kbd:first-child { margin-left: 0; }
+#inshop { position: fixed; right: calc(var(--gap) + 52px + var(--safe-r)); bottom: calc(40px + var(--safe-b)); animation: arrive 300ms 1100ms both; } #inshop .go { min-height: 44px; padding: 8px 20px 8px 12px; font-size: 16px; } #inshop .go svg { width: 24px; height: 24px; rotate: 90deg; } #inshop .go:hover svg { transform: none; }
+@keyframes arrive { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
 #paused { bottom: 20vh; } #paused h2 { font-size: 28px; line-height: 36px; font-weight: 500; text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
 
 #map { position: fixed; left: calc(var(--gap) + var(--safe-l)); bottom: calc(var(--gap) + var(--safe-b)); width: 196px; height: 196px; background: #e9e6df; border: 2px solid #fff; border-radius: var(--r); overflow: hidden; }
@@ -73,6 +83,7 @@ body[data-screen="run"] #view { cursor: none; }
 #pops { position: fixed; left: 50%; top: 52%; translate: -50% 0; pointer-events: none; }
 #pops span { position: absolute; left: 0; bottom: 0; translate: -50% 0; white-space: nowrap; font-size: 22px; line-height: 28px; font-weight: 700; text-shadow: 0 2px 5px rgb(0 0 0 / 0.75); animation: rise 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 #pops .big { font-size: 34px; line-height: 40px; color: #d9ffd9; animation-duration: 1700ms; }
+#pops .tip { bottom: -42px; padding: 4px 12px; font-size: 18px; font-weight: 500; background: var(--plate); border-radius: var(--r); text-shadow: none; animation-duration: 2000ms; }
 @keyframes rise { 0% { transform: translateY(8px); } 65% { opacity: 1; } 100% { transform: translateY(-72px); opacity: 0; } }
 
 #results { position: fixed; left: calc(var(--gap) + var(--safe-l)); top: 50%; translate: 0 -50%; width: min(368px, calc(100vw - 2 * var(--gap))); max-height: calc(100dvh - 2 * var(--gap)); overflow-y: auto; padding: 24px; background: rgb(32 33 36 / 0.93); scrollbar-color: #5f6368 transparent; }
@@ -87,8 +98,9 @@ body[data-screen="run"] #view { cursor: none; }
 
 /* what each screen shows */
 body:not([data-screen="load"]) #loader { opacity: 0; visibility: hidden; }
-#stats, #title, #paused, #results, #tools #pause, #map, #tools, #credit, #card { display: none; }
+#stats, #title, #paused, #inshop, #results, #tools #pause, #map, #tools, #credit, #card { display: none; }
 body:is([data-screen="title"], [data-screen="run"], [data-screen="pause"], [data-screen="finish"]) :is(#map, #card) { display: block; }
+body[data-screen="shop"] :is(#card, #meta) { display: block; } body[data-screen="shop"] #inshop { display: flex; } body[data-screen="shop"] #north { display: none; }
 body:not([data-screen="load"]) #tools { display: flex; } body:is([data-screen="title"], [data-screen="pause"], [data-screen="results"]) #credit { display: flex; }
 body:is([data-screen="run"], [data-screen="pause"], [data-screen="finish"]) #stats { display: block; }
 body[data-screen="title"] #title, body[data-screen="pause"] #paused { display: flex; } body[data-screen="results"] #results { display: block; } body[data-screen="run"] #tools #pause { display: grid; }
@@ -99,7 +111,7 @@ body.noui > :not(#view) { visibility: hidden !important; }
   #card { min-width: 0; max-width: 50vw; padding: 8px 12px; } #card #addr { font-size: 16px; line-height: 24px; } #meta { display: none; } #place { font-size: 12px; line-height: 16px; }
   #stats { padding: 8px 12px; } #stats dl { gap: 12px; } #stats dd { font-size: 16px; line-height: 20px; min-width: 40px; } #smiskis { gap: 4px; margin-top: 4px; padding-top: 4px; }
   #map { width: 108px; height: 108px; bottom: calc(32px + var(--safe-b)); } #pin { width: 30px; height: 30px; }
-  body[data-screen="run"] :is(#north, #mute) { display: none; } #tools { bottom: calc(32px + var(--safe-b)); }
+  body[data-screen="run"] :is(#north, #mute) { display: none; } :is(#tools, #inshop) { bottom: calc(32px + var(--safe-b)); }
   #powerbar { top: auto; bottom: calc(40px + var(--safe-b)); width: 152px; }
   #title { bottom: calc(168px + var(--safe-b)); } #credit { left: 0; justify-content: center; gap: 12px; flex-wrap: nowrap; white-space: nowrap; } #credit span:first-child { display: none; }
   #results { top: auto; bottom: calc(var(--gap) + 24px + var(--safe-b)); translate: 0 0; left: var(--gap); max-height: 62dvh; padding: 16px; } #results h2 { font-size: 24px; line-height: 32px; } #results > p { margin-bottom: 8px; } #results dl > div { padding: 4px 0; } #rsmiski { margin-bottom: 12px; } #rsmiski li { padding: 0; } #results h3 { margin-top: 8px; }
@@ -122,4 +134,8 @@ body.noui > :not(#view) { visibility: hidden !important; }
   #results { bottom: auto; top: 8px; translate: 0 0; max-height: calc(100dvh - 40px); padding: 12px 16px; } #results > p { font-size: 14px; line-height: 20px; margin: 0 0 6px; }
   #results dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; } #results dl > div { padding: 2px 0; } #results h3 { margin: 4px 0 0; font-size: 14px; line-height: 20px; } #rsmiski { margin-bottom: 8px; } #rsmiski li { font-size: 13px; line-height: 19px; } #rsmiski svg { width: 12px; height: 15px; } #results .go { min-height: 44px; padding: 8px 20px; font-size: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+  #pops span { animation: hold 1100ms linear forwards !important; } #pops :is(.big, .tip) { animation-duration: 2000ms !important; }      /* messages stay long enough to read, without moving */
+}
+@keyframes hold { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
